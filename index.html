@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Banderas del Mundo</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#080810">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Banderas">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080810;
+      --card: #111120;
+      --border: rgba(255,255,255,0.07);
+      --text: #ede8df;
+      --muted: #9e9890;
+      --dim: #3a3530;
+      --gold: #c9a84c;
+      --gold-dim: rgba(201,168,76,0.15);
+      --green: #7dd4a0;
+      --green-dim: rgba(74,160,100,0.15);
+      --red: #e08080;
+      --red-dim: rgba(210,80,80,0.12);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 1rem 3rem;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 50% 0%, rgba(180,140,60,.08) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 80% 80%, rgba(60,80,180,.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 1.5rem; }
+    .title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 2rem;
+      font-weight: 600;
+      letter-spacing: .03em;
+      line-height: 1.1;
+    }
+    .title em { color: var(--gold); font-style: italic; }
+    .subtitle {
+      font-size: .68rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: #4a4440;
+      margin-top: .3rem;
+    }
+
+    /* ── Scores ── */
+    .scores { display: flex; gap: .6rem; margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
+    .pill {
+      display: flex; align-items: center; gap: .4rem;
+      padding: .4rem .85rem; border-radius: 999px;
+      font-size: .78rem; font-weight: 500; border: 1px solid;
+    }
+    .pill-n { font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; font-weight: 600; }
+    .pill-ok  { background: var(--green-dim); border-color: rgba(74,160,100,.28); color: var(--green); }
+    .pill-no  { background: var(--red-dim);   border-color: rgba(210,80,80,.25);  color: var(--red);   }
+    .pill-str { background: var(--gold-dim);  border-color: rgba(201,168,76,.28); color: var(--gold);  }
+
+    /* ── Progress ── */
+    .prog-wrap { margin-bottom: 1.2rem; }
+    .prog-labels {
+      display: flex; justify-content: space-between;
+      font-size: .65rem; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--dim);
+      margin-bottom: .35rem;
+    }
+    .prog-track { height: 2px; background: rgba(255,255,255,.05); border-radius: 2px; overflow: hidden; }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7a5f20, var(--gold));
+      border-radius: 2px;
+      transition: width .6s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── Card ── */
+    .scene {
+      perspective: 1100px;
+      cursor: pointer;
+      margin-bottom: 1.2rem;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card {
+      position: relative;
+      width: 100%; height: 370px;
+      transform-style: preserve-3d;
+      transition: transform .65s cubic-bezier(.4,0,.2,1);
+    }
+    .card.flipped { transform: rotateY(180deg); }
+
+    .face {
+      position: absolute; inset: 0;
+      border-radius: 18px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    /* Front */
+    .front {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1rem;
+    }
+    .flag-emoji {
+      font-size: 7.5rem;
+      line-height: 1;
+      user-select: none;
+      transition: transform .2s ease;
+    }
+    .scene:hover .flag-emoji { transform: scale(1.05); }
+    .tap-hint {
+      font-size: .64rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: #2a2622;
+      display: flex; align-items: center; gap: .4rem;
+    }
+    .tap-hint::before, .tap-hint::after {
+      content: ''; display: block;
+      height: 1px; width: 20px; background: #2a2622;
+    }
+
+    /* Back */
+    .back {
+      transform: rotateY(180deg);
+      display: flex; flex-direction: column;
+      padding: 1.1rem 1.2rem; gap: .55rem;
+    }
+    .back-top { display: flex; align-items: center; gap: .8rem; flex-shrink: 0; }
+    .flag-emoji-sm { font-size: 2.2rem; line-height: 1; flex-shrink: 0; user-select: none; }
+    .country-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.75rem; font-weight: 600;
+      color: var(--text); line-height: 1.1;
+    }
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(201,168,76,.35), transparent);
+      flex-shrink: 0;
+    }
+
+    /* Map */
+    #map {
+      width: 100%; height: 115px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: #0d0d1a;
+    }
+    .leaflet-control-attribution { display: none !important; }
+    .leaflet-control-zoom { display: none !important; }
+
+    /* Fact */
+    .fact-text {
+      font-size: .83rem;
+      line-height: 1.65;
+      color: var(--muted);
+      font-weight: 300;
+      flex: 1;
+      overflow: hidden;
+    }
+    .dots { display: flex; gap: 5px; align-items: center; }
+    .dot {
+      width: 5px; height: 5px;
+      border-radius: 50%; background: var(--gold);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes pulse {
+      0%,80%,100% { opacity: .2; transform: scale(.8); }
+      40%          { opacity:  1; transform: scale(1);  }
+    }
+
+    /* ── Buttons ── */
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-bottom: .9rem; }
+    .btn {
+      padding: .85rem;
+      border: none; border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .84rem; font-weight: 500;
+      cursor: pointer;
+      transition: all .18s ease;
+      display: flex; align-items: center; justify-content: center; gap: .35rem;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .22; pointer-events: none; }
+    .btn-ok { background: var(--green-dim); border: 1px solid rgba(74,160,100,.35); color: var(--green); }
+    .btn-ok:hover { background: rgba(74,160,100,.25); border-color: rgba(74,160,100,.55); }
+    .btn-no { background: var(--red-dim); border: 1px solid rgba(210,80,80,.3); color: var(--red); }
+    .btn-no:hover { background: rgba(210,80,80,.22); border-color: rgba(210,80,80,.5); }
+
+    /* Skip */
+    .skip-row { display: flex; justify-content: center; }
+    .btn-skip {
+      background: none; border: none;
+      color: #2e2a26;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .7rem; letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer; padding: .4rem .8rem;
+      border-radius: 4px; transition: color .2s;
+    }
+    .btn-skip:hover { color: #5a5450; }
+    .btn-skip:disabled { opacity: .3; pointer-events: none; }
+
+    footer { text-align: center; font-size: .65rem; color: #222018; letter-spacing: .08em; margin-top: 1.4rem; }
+
+    /* ── Streak badge ── */
+    #streak-badge {
+      position: fixed; top: 1rem; right: 1rem;
+      background: var(--gold-dim);
+      border: 1px solid rgba(201,168,76,.3);
+      border-radius: 999px;
+      padding: .32rem .65rem;
+      font-size: .74rem; color: var(--gold); font-weight: 500;
+      z-index: 50;
+      display: flex; align-items: center; gap: .3rem;
+      transition: opacity .4s, transform .4s;
+      opacity: 0; transform: translateY(-6px);
+      pointer-events: none;
+    }
+    #streak-badge.show { opacity: 1; transform: translateY(0); }
+
+    /* ── API Key modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(8,8,16,.92);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 1.5rem;
+    }
+    .modal {
+      background: #14141f;
+      border: 1px solid rgba(201,168,76,.2);
+      border-radius: 18px;
+      padding: 2rem;
+      max-width: 380px; width: 100%;
+    }
+    .modal h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.5rem; font-weight: 600;
+      color: var(--text); margin-bottom: .5rem;
+    }
+    .modal p { font-size: .82rem; color: var(--muted); line-height: 1.6; margin-bottom: 1.2rem; }
+    .modal a { color: var(--gold); text-decoration: none; }
+    .modal input {
+      width: 100%;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      padding: .75rem 1rem;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .85rem;
+      outline: none;
+      margin-bottom: 1rem;
+      transition: border-color .2s;
+    }
+    .modal input:focus { border-color: rgba(201,168,76,.4); }
+    .modal-btn {
+      width: 100%; padding: .85rem;
+      background: rgba(201,168,76,.15);
+      border: 1px solid rgba(201,168,76,.35);
+      border-radius: 12px;
+      color: var(--gold);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .85rem; font-weight: 500;
+      cursor: pointer;
+      transition: all .18s;
+    }
+    .modal-btn:hover { background: rgba(201,168,76,.25); }
+    .hidden { display: none !important; }
+
+    /* Settings button */
+    #settings-btn {
+      position: fixed; top: 1rem; left: 1rem;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 8px;
+      padding: .35rem .6rem;
+      color: #3a3530;
+      font-size: .7rem; letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      z-index: 40;
+      transition: color .2s;
+    }
+    #settings-btn:hover { color: #6a6460; }
+  </style>
+</head>
+<body>
+
+<div id="streak-badge">🔥 Racha de <span id="streak-num">0</span></div>
+<button id="settings-btn" onclick="showModal()">⚙ API Key</button>
+
+<!-- API Key Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Clave de <em style="color:var(--gold);font-style:italic;">Anthropic</em></h2>
+    <p>
+      Para los datos curiosos necesitas una API key de Anthropic.<br>
+      Obtenla gratis en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> y pégala aquí. Se guarda solo en tu dispositivo.
+    </p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." />
+    <button class="modal-btn" onclick="saveKey()">Guardar y continuar →</button>
+  </div>
+</div>
+
+<div id="app">
+  <div class="header">
+    <h1 class="title">Banderas del <em>Mundo</em></h1>
+    <p class="subtitle">196 países · Flashcards con IA</p>
+  </div>
+
+  <div class="scores">
+    <div class="pill pill-ok"><span class="pill-n" id="sc-correct">0</span><span>Aciertos</span></div>
+    <div class="pill pill-no"><span class="pill-n" id="sc-wrong">0</span><span>Fallos</span></div>
+    <div class="pill pill-str"><span class="pill-n" id="sc-streak">0</span><span>Racha</span></div>
+  </div>
+
+  <div class="prog-wrap">
+    <div class="prog-labels">
+      <span>Progreso</span>
+      <span><span id="prog-cur">0</span> / <span id="prog-tot">196</span></span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+
+  <div class="scene" id="scene" onclick="handleFlip()">
+    <div class="card" id="card">
+      <!-- Front -->
+      <div class="face front">
+        <div class="flag-emoji" id="flag-front">🌍</div>
+        <p class="tap-hint">toca para revelar</p>
+      </div>
+      <!-- Back -->
+      <div class="face back">
+        <div class="back-top">
+          <span class="flag-emoji-sm" id="flag-back">🌍</span>
+          <h2 class="country-name" id="country-name">—</h2>
+        </div>
+        <div class="divider"></div>
+        <div id="map"></div>
+        <div class="fact-text" id="fact-text">
+          <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="btn btn-ok" id="btn-ok" disabled onclick="handleAnswer(true)">✓ Lo sabía</button>
+    <button class="btn btn-no" id="btn-no" disabled onclick="handleAnswer(false)">✗ No lo sabía</button>
+  </div>
+  <div class="skip-row">
+    <button class="btn-skip" id="btn-skip" onclick="advance()">Saltar →</button>
+  </div>
+
+  <footer id="footer">196 cartas restantes en esta baraja</footer>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const COORDS = {
+  AF:[33.9,67.7,12],AL:[41.0,20.0,5],DZ:[28.0,3.0,18],AD:[42.5,1.5,1],
+  AO:[-11.2,17.9,14],AG:[17.1,-61.8,1.5],AR:[-38.4,-63.6,22],AM:[40.1,45.0,6],
+  AU:[-25.3,133.8,30],AT:[47.5,14.5,5],AZ:[40.1,47.6,6],BS:[24.3,-76.0,6],
+  BH:[26.0,50.6,1],BD:[23.7,90.4,6],BB:[13.2,-59.5,1],BY:[53.7,28.0,10],
+  BE:[50.8,4.5,4],BZ:[17.2,-88.5,4],BJ:[9.3,2.3,8],BT:[27.5,90.4,4],
+  BO:[-16.3,-63.6,14],BA:[43.9,17.7,5],BW:[-22.3,24.7,10],BR:[-14.2,-51.9,30],
+  BN:[4.5,114.7,2],BG:[42.7,25.5,6],BF:[12.4,-1.6,8],BI:[-3.4,29.9,4],
+  CV:[16.5,-24.0,3],KH:[12.6,104.9,6],CM:[7.4,12.4,10],CA:[56.1,-106.3,35],
+  CF:[6.6,20.9,12],TD:[15.5,18.7,16],CL:[-35.7,-71.5,20],CN:[35.9,104.2,30],
+  CO:[4.6,-74.3,12],KM:[-11.6,43.3,2],CD:[-4.0,21.8,16],CG:[-0.2,15.8,8],
+  CR:[9.7,-83.8,4],HR:[45.1,15.2,5],CU:[21.5,-77.8,6],CY:[35.1,33.4,3],
+  CZ:[49.8,15.5,5],DK:[56.3,9.5,5],DJ:[11.8,42.6,3],DM:[15.4,-61.4,1],
+  DO:[18.7,-70.2,3],EC:[-1.8,-78.2,8],EG:[26.8,30.8,16],SV:[13.8,-88.9,3],
+  GQ:[1.7,10.3,3],ER:[15.2,39.8,6],EE:[58.6,25.0,5],SZ:[-26.5,31.5,2],
+  ET:[9.1,40.5,14],FJ:[-17.7,178.1,4],FI:[64.0,26.0,16],FR:[46.2,2.2,10],
+  GA:[-0.8,11.6,8],GM:[13.4,-15.3,3],GE:[42.3,43.4,5],DE:[51.2,10.5,8],
+  GH:[7.9,-1.0,8],GR:[39.1,22.0,6],GD:[12.1,-61.7,1],GT:[15.8,-90.2,4],
+  GN:[11.0,-10.9,8],GW:[11.8,-15.2,3],GY:[4.9,-58.9,8],HT:[18.9,-72.3,3],
+  HN:[15.2,-86.2,5],HU:[47.2,19.5,5],IS:[64.5,-18.0,8],IN:[20.6,79.1,20],
+  ID:[-0.8,113.9,20],IR:[32.4,53.7,16],IQ:[33.2,43.7,8],IE:[53.4,-8.2,6],
+  IL:[31.0,35.0,3],IT:[41.9,12.6,10],JM:[18.1,-77.3,2],JP:[36.2,138.3,10],
+  JO:[31.0,36.0,5],KZ:[48.0,66.9,22],KE:[-0.0,37.9,10],KI:[1.9,-157.4,3],
+  KP:[40.3,127.5,6],KR:[36.0,128.0,5],KW:[29.3,47.5,2],KG:[41.2,74.8,6],
+  LA:[19.9,102.5,6],LV:[56.9,24.6,5],LB:[33.9,35.9,2],LS:[-29.6,28.2,3],
+  LR:[6.4,-9.4,5],LY:[27.0,17.2,16],LI:[47.2,9.5,1],LT:[55.2,24.0,5],
+  LU:[49.8,6.1,1],MG:[-18.8,47.0,12],MW:[-13.3,34.3,6],MY:[4.2,108.0,10],
+  MV:[3.2,73.2,2],ML:[17.6,-2.0,16],MT:[35.9,14.4,1],MH:[7.1,171.2,3],
+  MR:[21.0,-10.9,14],MU:[-20.3,57.6,1],MX:[23.6,-102.6,22],FM:[7.4,150.6,4],
+  MD:[47.4,28.4,5],MC:[43.7,7.4,0.5],MN:[46.9,103.8,18],ME:[42.7,19.4,3],
+  MA:[31.8,-7.1,12],MZ:[-18.7,35.5,12],MM:[17.1,95.9,12],NA:[-22.6,17.1,14],
+  NR:[-0.5,166.9,1],NP:[28.4,84.1,6],NL:[52.1,5.3,4],NZ:[-40.9,174.9,12],
+  NI:[12.9,-85.2,5],NE:[17.6,8.1,14],NG:[9.1,8.7,12],MK:[41.6,21.7,3],
+  NO:[64.0,10.4,16],OM:[21.5,57.0,10],PK:[30.4,69.3,14],PW:[7.5,134.6,2],
+  PA:[8.5,-80.8,4],PG:[-6.3,143.9,10],PY:[-23.4,-58.4,8],PE:[-9.2,-75.0,14],
+  PH:[12.9,121.8,10],PL:[52.0,19.1,8],PT:[39.4,-8.2,6],QA:[25.4,51.2,2],
+  RO:[45.9,24.9,8],RU:[61.5,105.3,50],RW:[-1.9,30.0,3],KN:[17.4,-62.8,1],
+  LC:[13.9,-60.9,1],VC:[13.3,-61.2,1],WS:[-13.8,-172.1,2],SM:[43.9,12.5,0.5],
+  ST:[0.2,6.6,1],SA:[24.0,45.0,18],SN:[14.5,-14.5,8],RS:[44.0,21.0,6],
+  SC:[-4.7,55.5,2],SL:[8.5,-11.8,5],SG:[1.4,103.8,1],SK:[48.7,19.7,4],
+  SI:[46.1,14.8,3],SB:[-9.6,160.2,5],SO:[5.2,46.2,12],ZA:[-28.5,24.7,16],
+  SS:[6.9,31.3,10],ES:[40.5,-3.7,10],LK:[7.9,80.8,5],SD:[15.6,32.5,14],
+  SR:[4.0,-56.0,8],SE:[60.1,18.6,14],CH:[46.8,8.2,4],SY:[35.0,38.0,8],
+  TW:[23.7,121.0,4],TJ:[38.9,71.3,6],TZ:[-6.4,35.0,10],TH:[15.9,100.9,10],
+  TL:[-8.9,125.7,3],TG:[8.6,0.8,5],TO:[-21.2,-175.2,2],TT:[10.7,-61.2,2],
+  TN:[34.0,9.0,8],TR:[38.9,35.2,12],TM:[38.97,59.56,10],TV:[-7.1,177.6,1],
+  UG:[1.4,32.3,6],UA:[48.4,31.2,12],AE:[23.4,53.8,5],GB:[55.4,-3.4,10],
+  US:[37.1,-95.7,35],UY:[-32.5,-55.8,6],UZ:[41.4,64.6,8],VU:[-15.4,166.9,4],
+  VA:[41.9,12.5,0.5],VE:[6.4,-66.6,10],VN:[14.1,108.3,10],YE:[15.6,48.5,10],
+  ZM:[-13.1,27.8,10],ZW:[-20.0,30.0,8],PS:[31.9,35.2,2],XK:[42.6,20.9,2],
+};
+
+const COUNTRIES = [
+  {c:"AF",n:"Afganistán"},{c:"AL",n:"Albania"},{c:"DZ",n:"Argelia"},
+  {c:"AD",n:"Andorra"},{c:"AO",n:"Angola"},{c:"AG",n:"Antigua y Barbuda"},
+  {c:"AR",n:"Argentina"},{c:"AM",n:"Armenia"},{c:"AU",n:"Australia"},
+  {c:"AT",n:"Austria"},{c:"AZ",n:"Azerbaiyán"},{c:"BS",n:"Bahamas"},
+  {c:"BH",n:"Baréin"},{c:"BD",n:"Bangladés"},{c:"BB",n:"Barbados"},
+  {c:"BY",n:"Bielorrusia"},{c:"BE",n:"Bélgica"},{c:"BZ",n:"Belice"},
+  {c:"BJ",n:"Benín"},{c:"BT",n:"Bután"},{c:"BO",n:"Bolivia"},
+  {c:"BA",n:"Bosnia y Herzegovina"},{c:"BW",n:"Botsuana"},{c:"BR",n:"Brasil"},
+  {c:"BN",n:"Brunéi"},{c:"BG",n:"Bulgaria"},{c:"BF",n:"Burkina Faso"},
+  {c:"BI",n:"Burundi"},{c:"CV",n:"Cabo Verde"},{c:"KH",n:"Camboya"},
+  {c:"CM",n:"Camerún"},{c:"CA",n:"Canadá"},{c:"CF",n:"Rep. Centroafricana"},
+  {c:"TD",n:"Chad"},{c:"CL",n:"Chile"},{c:"CN",n:"China"},
+  {c:"CO",n:"Colombia"},{c:"KM",n:"Comoras"},{c:"CD",n:"Congo (RD)"},
+  {c:"CG",n:"Congo (Rep.)"},{c:"CR",n:"Costa Rica"},{c:"HR",n:"Croacia"},
+  {c:"CU",n:"Cuba"},{c:"CY",n:"Chipre"},{c:"CZ",n:"Rep. Checa"},
+  {c:"DK",n:"Dinamarca"},{c:"DJ",n:"Yibuti"},{c:"DM",n:"Dominica"},
+  {c:"DO",n:"Rep. Dominicana"},{c:"EC",n:"Ecuador"},{c:"EG",n:"Egipto"},
+  {c:"SV",n:"El Salvador"},{c:"GQ",n:"Guinea Ecuatorial"},{c:"ER",n:"Eritrea"},
+  {c:"EE",n:"Estonia"},{c:"SZ",n:"Esuatini"},{c:"ET",n:"Etiopía"},
+  {c:"FJ",n:"Fiyi"},{c:"FI",n:"Finlandia"},{c:"FR",n:"Francia"},
+  {c:"GA",n:"Gabón"},{c:"GM",n:"Gambia"},{c:"GE",n:"Georgia"},
+  {c:"DE",n:"Alemania"},{c:"GH",n:"Ghana"},{c:"GR",n:"Grecia"},
+  {c:"GD",n:"Granada"},{c:"GT",n:"Guatemala"},{c:"GN",n:"Guinea"},
+  {c:"GW",n:"Guinea-Bisáu"},{c:"GY",n:"Guyana"},{c:"HT",n:"Haití"},
+  {c:"HN",n:"Honduras"},{c:"HU",n:"Hungría"},{c:"IS",n:"Islandia"},
+  {c:"IN",n:"India"},{c:"ID",n:"Indonesia"},{c:"IR",n:"Irán"},
+  {c:"IQ",n:"Irak"},{c:"IE",n:"Irlanda"},{c:"IL",n:"Israel"},
+  {c:"IT",n:"Italia"},{c:"JM",n:"Jamaica"},{c:"JP",n:"Japón"},
+  {c:"JO",n:"Jordania"},{c:"KZ",n:"Kazajistán"},{c:"KE",n:"Kenia"},
+  {c:"KI",n:"Kiribati"},{c:"KP",n:"Corea del Norte"},{c:"KR",n:"Corea del Sur"},
+  {c:"KW",n:"Kuwait"},{c:"KG",n:"Kirguistán"},{c:"LA",n:"Laos"},
+  {c:"LV",n:"Letonia"},{c:"LB",n:"Líbano"},{c:"LS",n:"Lesoto"},
+  {c:"LR",n:"Liberia"},{c:"LY",n:"Libia"},{c:"LI",n:"Liechtenstein"},
+  {c:"LT",n:"Lituania"},{c:"LU",n:"Luxemburgo"},{c:"MG",n:"Madagascar"},
+  {c:"MW",n:"Malaui"},{c:"MY",n:"Malasia"},{c:"MV",n:"Maldivas"},
+  {c:"ML",n:"Malí"},{c:"MT",n:"Malta"},{c:"MH",n:"Islas Marshall"},
+  {c:"MR",n:"Mauritania"},{c:"MU",n:"Mauricio"},{c:"MX",n:"México"},
+  {c:"FM",n:"Micronesia"},{c:"MD",n:"Moldavia"},{c:"MC",n:"Mónaco"},
+  {c:"MN",n:"Mongolia"},{c:"ME",n:"Montenegro"},{c:"MA",n:"Marruecos"},
+  {c:"MZ",n:"Mozambique"},{c:"MM",n:"Myanmar"},{c:"NA",n:"Namibia"},
+  {c:"NR",n:"Nauru"},{c:"NP",n:"Nepal"},{c:"NL",n:"Países Bajos"},
+  {c:"NZ",n:"Nueva Zelanda"},{c:"NI",n:"Nicaragua"},{c:"NE",n:"Níger"},
+  {c:"NG",n:"Nigeria"},{c:"MK",n:"Macedonia del Norte"},{c:"NO",n:"Noruega"},
+  {c:"OM",n:"Omán"},{c:"PK",n:"Pakistán"},{c:"PW",n:"Palaos"},
+  {c:"PA",n:"Panamá"},{c:"PG",n:"Papúa Nueva Guinea"},{c:"PY",n:"Paraguay"},
+  {c:"PE",n:"Perú"},{c:"PH",n:"Filipinas"},{c:"PL",n:"Polonia"},
+  {c:"PT",n:"Portugal"},{c:"QA",n:"Catar"},{c:"RO",n:"Rumania"},
+  {c:"RU",n:"Rusia"},{c:"RW",n:"Ruanda"},{c:"KN",n:"San Cristóbal y Nieves"},
+  {c:"LC",n:"Santa Lucía"},{c:"VC",n:"San Vicente y Granadinas"},
+  {c:"WS",n:"Samoa"},{c:"SM",n:"San Marino"},{c:"ST",n:"Santo Tomé y Príncipe"},
+  {c:"SA",n:"Arabia Saudí"},{c:"SN",n:"Senegal"},{c:"RS",n:"Serbia"},
+  {c:"SC",n:"Seychelles"},{c:"SL",n:"Sierra Leona"},{c:"SG",n:"Singapur"},
+  {c:"SK",n:"Eslovaquia"},{c:"SI",n:"Eslovenia"},{c:"SB",n:"Islas Salomón"},
+  {c:"SO",n:"Somalia"},{c:"ZA",n:"Sudáfrica"},{c:"SS",n:"Sudán del Sur"},
+  {c:"ES",n:"España"},{c:"LK",n:"Sri Lanka"},{c:"SD",n:"Sudán"},
+  {c:"SR",n:"Surinam"},{c:"SE",n:"Suecia"},{c:"CH",n:"Suiza"},
+  {c:"SY",n:"Siria"},{c:"TW",n:"Taiwán"},{c:"TJ",n:"Tayikistán"},
+  {c:"TZ",n:"Tanzania"},{c:"TH",n:"Tailandia"},{c:"TL",n:"Timor Oriental"},
+  {c:"TG",n:"Togo"},{c:"TO",n:"Tonga"},{c:"TT",n:"Trinidad y Tobago"},
+  {c:"TN",n:"Túnez"},{c:"TR",n:"Turquía"},{c:"TM",n:"Turkmenistán"},
+  {c:"TV",n:"Tuvalu"},{c:"UG",n:"Uganda"},{c:"UA",n:"Ucrania"},
+  {c:"AE",n:"Emiratos Árabes Unidos"},{c:"GB",n:"Reino Unido"},
+  {c:"US",n:"Estados Unidos"},{c:"UY",n:"Uruguay"},{c:"UZ",n:"Uzbekistán"},
+  {c:"VU",n:"Vanuatu"},{c:"VA",n:"Ciudad del Vaticano"},{c:"VE",n:"Venezuela"},
+  {c:"VN",n:"Vietnam"},{c:"YE",n:"Yemen"},{c:"ZM",n:"Zambia"},
+  {c:"ZW",n:"Zimbabue"},{c:"PS",n:"Palestina"},{c:"XK",n:"Kosovo"},
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let deck = shuffle([...COUNTRIES]);
+let idx = 0;
+let flipped = false;
+let transitioning = false;
+let score = { correct: 0, wrong: 0, streak: 0 };
+let leafletMap = null;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function flagEmoji(code) {
+  return [...code.toUpperCase()].map(c =>
+    String.fromCodePoint(127397 + c.charCodeAt(0))
+  ).join('');
+}
+
+function getApiKey() { return localStorage.getItem('anthropic_key') || ''; }
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function showModal() {
+  document.getElementById('api-key-input').value = getApiKey();
+  document.getElementById('modal').classList.remove('hidden');
+}
+function saveKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (val) localStorage.setItem('anthropic_key', val);
+  document.getElementById('modal').classList.add('hidden');
+}
+
+// ── Map ───────────────────────────────────────────────────────────────────────
+function initMap(code) {
+  const coords = COORDS[code];
+  if (!coords) return;
+  const [lat, lon, z] = coords;
+
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+
+  leafletMap = L.map('map', {
+    center: [lat, lon],
+    zoom: zoomFromDegrees(z),
+    zoomControl: false,
+    attributionControl: false,
+    dragging: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    touchZoom: false,
+    boxZoom: false,
+    keyboard: false,
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+  }).addTo(leafletMap);
+
+  const icon = L.divIcon({
+    html: `<div style="width:10px;height:10px;background:#c9a84c;border-radius:50%;border:2px solid #fff;box-shadow:0 0 6px rgba(201,168,76,.8);"></div>`,
+    className: '',
+    iconSize: [10, 10],
+    iconAnchor: [5, 5],
+  });
+  L.marker([lat, lon], { icon }).addTo(leafletMap);
+}
+
+function zoomFromDegrees(deg) {
+  // rough conversion: lower degrees = higher zoom
+  if (deg <= 1)  return 9;
+  if (deg <= 2)  return 8;
+  if (deg <= 4)  return 7;
+  if (deg <= 6)  return 6;
+  if (deg <= 10) return 5;
+  if (deg <= 16) return 4;
+  if (deg <= 25) return 3;
+  return 2;
+}
+
+function destroyMap() {
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+}
+
+// ── Fact ──────────────────────────────────────────────────────────────────────
+async function fetchFact(countryName) {
+  const el = document.getElementById('fact-text');
+  el.innerHTML = '<div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  const key = getApiKey();
+  if (!key) { el.textContent = 'Agrega tu API key con el botón ⚙ para ver datos curiosos.'; return; }
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 200,
+        messages: [{ role: 'user', content: `Dame UN dato curioso breve (máximo 2 oraciones) sobre ${countryName} en español. Solo el dato, sin introducción ni emojis.` }]
+      })
+    });
+    const data = await res.json();
+    el.textContent = data.content?.find(b => b.type === 'text')?.text?.trim() || 'Dato no disponible.';
+  } catch {
+    el.textContent = 'No se pudo cargar el dato curioso.';
+  }
+}
+
+// ── UI updates ────────────────────────────────────────────────────────────────
+function render() {
+  const country = deck[idx];
+  const emoji = flagEmoji(country.c);
+
+  document.getElementById('flag-front').textContent = emoji;
+  document.getElementById('flag-back').textContent  = emoji;
+  document.getElementById('country-name').textContent = country.n;
+  document.getElementById('fact-text').innerHTML = '<div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+
+  document.getElementById('prog-cur').textContent = idx;
+  document.getElementById('prog-tot').textContent = deck.length;
+  document.getElementById('prog-fill').style.width = (idx / deck.length * 100) + '%';
+  document.getElementById('footer').textContent = `${deck.length - idx} cartas restantes en esta baraja`;
+}
+
+function updateScore() {
+  document.getElementById('sc-correct').textContent = score.correct;
+  document.getElementById('sc-wrong').textContent   = score.wrong;
+  document.getElementById('sc-streak').textContent  = score.streak;
+
+  const badge = document.getElementById('streak-badge');
+  document.getElementById('streak-num').textContent = score.streak;
+  badge.classList.toggle('show', score.streak >= 3);
+}
+
+function setButtons(enabled) {
+  document.getElementById('btn-ok').disabled   = !enabled;
+  document.getElementById('btn-no').disabled   = !enabled;
+  document.getElementById('btn-skip').disabled = transitioning;
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+function handleFlip() {
+  if (flipped || transitioning) return;
+  flipped = true;
+  document.getElementById('card').classList.add('flipped');
+  setButtons(true);
+  fetchFact(deck[idx].n);
+  // Init map after flip animation
+  setTimeout(() => initMap(deck[idx].c), 680);
+}
+
+function advance() {
+  if (transitioning) return;
+  transitioning = true;
+  flipped = false;
+  setButtons(false);
+  destroyMap();
+  document.getElementById('card').classList.remove('flipped');
+
+  setTimeout(() => {
+    idx++;
+    if (idx >= deck.length) { deck = shuffle([...COUNTRIES]); idx = 0; }
+    transitioning = false;
+    render();
+    updateScore();
+  }, 680);
+}
+
+function handleAnswer(correct) {
+  if (transitioning) return;
+  score.correct += correct ? 1 : 0;
+  score.wrong   += correct ? 0 : 1;
+  score.streak   = correct ? score.streak + 1 : 0;
+  advance();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+if (!getApiKey()) {
+  document.getElementById('modal').classList.remove('hidden');
+} else {
+  document.getElementById('modal').classList.add('hidden');
+}
+setButtons(false);
+render();
+updateScore();
+
+// ── Service Worker ────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
